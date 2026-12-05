@@ -7,7 +7,13 @@
   <title>Pawfect Pulls · Pricing Tool</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Non-blocking: a stylesheet in <head> stops the first paint until it has
+       downloaded, which on a phone's connection is the whole "reload feels slow"
+       delay. The page paints in the system font at once and Inter swaps in when
+       it arrives (the service worker keeps it cached after the first visit). -->
+  <link rel="stylesheet" media="print" onload="this.media='all'"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -58,14 +64,6 @@
       gap: 18px;
     }
 
-    /* Desktop mode: anchor the app to the top-left so it sits clear of the
-       eBay popup panels. Normal browser view stays centered (unchanged). */
-    body.desktop-mode {
-      justify-content: flex-start;
-      align-items: flex-start;
-      padding: 20px 16px 40px;
-    }
-
     /* ── Header ── */
     .header {
       display: flex;
@@ -108,12 +106,15 @@
       border-top: 1px solid var(--border2);
     }
 
-    /* ── eBay buttons ── */
+    /* ── Price lookup buttons ── */
     .ebay-section { display: flex; flex-direction: column; gap: 8px; }
 
+    /* Six tracks: the three eBay searches take two each, Collectr and SNKRDUNK
+       take three each, so five buttons sit as 3 + 2 and stay thumb-sized on a
+       320px phone. */
     .btn-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(6, 1fr);
       gap: 8px;
       transition: opacity 0.15s, transform 0.2s;
     }
@@ -143,33 +144,11 @@
     .btn-row a .btn-sub   { font-size: 10px; font-weight: 500; opacity: 0.75; white-space: nowrap; }
     .btn-sold  { background: var(--purple); }
     .btn-avail { background: var(--green); }
+    .btn-sold, .btn-avail { grid-column: span 2; }
+    .btn-collectr, .btn-snkr { grid-column: span 3; }
     .btn-collectr { background: #2563eb; }
+    .btn-snkr { background: #be123c; }
 
-    /* ── Desktop "Go" mode ── */
-    .go-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
-    .go-row .btn-collectr, .go-row .btn-close { padding: 13px 14px; white-space: nowrap; }
-    .btn-go, .btn-close, .go-row .btn-collectr {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 13px 6px;
-      color: var(--text);
-      border: none;
-      cursor: pointer;
-      border-radius: var(--r);
-      font-weight: 700;
-      font-size: 14px;
-      font-family: inherit;
-      transition: filter 0.15s, transform 0.1s;
-    }
-    .go-row .btn-collectr { text-decoration: none; }
-    .go-row .btn-collectr:hover { filter: brightness(1.12); }
-    .btn-go    { background: linear-gradient(135deg, var(--purple), var(--green)); }
-    .btn-close { background: var(--border); color: var(--text2); font-weight: 600; font-size: 12px; }
-    .btn-go:hover, .btn-close:hover  { filter: brightness(1.12); }
-    .btn-go:active, .btn-close:active { transform: scale(0.97); }
-    .btn-go .btn-icon { font-size: 17px; }
     /* ── Search options ── */
     /* Pills rather than 28px switches: each is a full-height tap target, and
        the label IS the control, so what is on reads at a glance. */
@@ -945,16 +924,8 @@
     }
 
     /* ── Phones ── */
-    /* Same order as everywhere else, just sized for a thumb. Desktop tiles
-       make no sense on a phone, so that option and its layout are hidden. */
+    /* Same order as everywhere else, just sized for a thumb. */
     @media (max-width: 599px) {
-      body.desktop-mode {
-        padding: 33vh 12px 40px;
-        justify-content: center;
-      }
-      .chip-desktop { display: none; }
-      #goRow { display: none !important; }
-      #btnRow { display: grid !important; }
       #btnRow a { min-height: 64px; }
       .btn-row a .btn-label { font-size: 13px; }
       .btn-row a .btn-sub   { font-size: 11px; }
@@ -1018,14 +989,6 @@
         <input type="checkbox" class="lang-opt" value="cn" onchange="onPickLang(this)" />
         <span>Chi only</span>
       </label>
-      <label class="chip" title="Sold results: Buy It Now only" hidden>
-        <input type="checkbox" id="excludeAuctions" onchange="onToggleAuctions()" />
-        <span>No auctions</span>
-      </label>
-      <label class="chip chip-desktop" title="Open the eBay searches as tiled windows">
-        <input type="checkbox" id="desktopMode" onchange="onToggleDesktop()" />
-        <span>Desktop</span>
-      </label>
     </div>
     <nav class="btn-row idle" id="btnRow" aria-label="Look up prices">
       <a id="worldwideSoldLink" class="btn-sold" target="_blank" rel="noopener" onclick="recordSearch()">
@@ -1048,15 +1011,12 @@
         <span class="btn-label">Collectr</span>
         <span class="btn-sub">App</span>
       </a>
+      <a id="snkrdunkLink" class="btn-snkr" target="_blank" rel="noopener" onclick="recordSearch()">
+        <span class="btn-icon" aria-hidden="true">👟</span>
+        <span class="btn-label">SNKRDUNK</span>
+        <span class="btn-sub">Japan</span>
+      </a>
     </nav>
-    <div class="go-row" id="goRow" style="display:none">
-      <button class="btn-go" onclick="openAll()">
-        <span class="btn-icon">⚡</span>
-        <span>Compare prices <small style="opacity:.7">(Enter)</small></span>
-      </button>
-      <a id="collectrLinkDesktop" class="btn-collectr" target="_blank" rel="noopener" onclick="recordSearch()">📱 Collectr</a>
-      <button class="btn-close" onclick="closeAll()">✕ Close all <small style="opacity:.7">(Esc)</small></button>
-    </div>
   </div>
 
   <!-- Card search -->
@@ -1099,17 +1059,16 @@
 
 </div>
 
-<!-- ?v= is a cache buster. GitHub Pages serves these with a 10-minute cache, so
-     without it a phone can keep running an old copy of the money rules after a
-     deploy. Bump the number on any of these whenever that file changes. -->
+<!-- ?v= is a cache buster for browsers without the service worker (sw.js, which
+     keeps these files fresh itself). GitHub Pages serves static files with a
+     10-minute cache, so without it a phone could keep running an old copy of
+     the money rules after a deploy. Bump the number whenever that file changes.
+     The big card catalogues (cards*.js, ~2 MB) are NOT here: they are loaded
+     after first paint by loadCardData() below, so they never block the page. -->
 <script src="money.js?v=1"></script>
 <script src="recents.js?v=7"></script>
 <script src="compsearch.js?v=1"></script>
 <script src="onepiece.js?v=10"></script>
-<script src="cards.js"></script>
-<script src="cards_jp.js"></script>
-<script src="cards_op.js"></script>
-<script src="cards_op_jp.js"></script>
 <script>
   const TRAINER_NAMES = ["Ash Ketchum","Leon","Cynthia","Steven Stone","Red","Lance","Diantha","Iris","Alder","Blue / Gary Oak","N","Giovanni","Guzma","Gladion","Cyrus","Silver","Wally","Hop","Marnie","Bede","Nemona","Arven","Penny","Geeta","Rika","Poppy","Larry","Hassel","Lorelei","Bruno","Agatha","Will","Koga","Karen","Sidney","Phoebe","Glacia","Drake","Aaron","Bertha","Flint","Lucian","Shauntal","Marshal","Grimsley","Caitlin","Malva","Wikstrom","Drasna","Siebold","Kahili","Molayne","Olivia","Acerola","Hapu","Brock","Misty","Lt. Surge","Erika","Sabrina","Blaine","Whitney","Bugsy","Morty","Chuck","Jasmine","Pryce","Clair","Roxanne","Brawly","Wattson","Flannery","Norman","Winona","Tate & Liza","Wallace","Juan","Roark","Gardenia","Fantina","Maylene","Crasher Wake","Byron","Candice","Volkner","Cilan","Chili","Cress","Lenora","Burgh","Elesa","Clay","Skyla","Brycen","Drayden","Roxie","Marlon","Cheren","Viola","Grant","Korrina"];
 
@@ -1317,8 +1276,37 @@
     return detectGame(label || "") || "pkmn";
   }
 
-  // ── Auction toggle ────────────────────────────────────────
-  let excludeAuctions = localStorage.getItem("excludeAuctions") === "true";
+  // ── Card catalogues (cards*.js) ───────────────────────────
+  // ~2 MB of JavaScript that is only needed once someone starts typing a name.
+  // As <script> tags they blocked the first paint on every load; instead they
+  // are fetched after the page is up (and served from the service worker's
+  // cache on every visit after the first). Until they land, searchLocalCards()
+  // reports "no dataset" and the live API answers, exactly as it does for a
+  // card newer than the snapshot — so typing early is slower, never wrong.
+  const CARD_DATA_FILES = ["cards.js", "cards_jp.js", "cards_op.js", "cards_op_jp.js"];
+  function loadCardData() {
+    let pending = CARD_DATA_FILES.length;
+    const done = () => {
+      if (--pending) return;
+      // Everything derived from the catalogues was built from empty arrays (or
+      // not at all); drop it so the next use builds it from the real data.
+      allCards = null;
+      gameWords = null;
+      (window.requestIdleCallback || (fn => setTimeout(fn, 200)))(() => {
+        getAllCards();
+        buildGameWords();
+        renderSuggestionsIfOpen();
+      });
+    };
+    CARD_DATA_FILES.forEach(src => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = s.onerror = done;   // a missing file must not wedge the others
+      document.head.appendChild(s);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     // Before anything can match: one definition of collector-number equality,
     // shared with the recents matcher and the saved-comp search.
@@ -1326,17 +1314,16 @@
     CompSearch.setCanon(canonNum);
     OnePiece.setCanon(canonNum);
     applyGame();
-    // Both catalogues, sliced into name-words for detectGame. ~31k rows, done
-    // once, and deferred so it lands after first paint instead of stalling the
-    // first keystroke — which is the only moment the user would ever feel it.
-    setTimeout(buildGameWords, 0);
-    document.getElementById("excludeAuctions").checked = excludeAuctions;
     applyLang();
-    applyDesktopMode();
-    // Restore the last typed card so a refresh doesn't lose it.
+    // Restore the last typed card so a refresh doesn't lose it. The text was
+    // already a finished search in the game that is saved alongside it, so the
+    // game detector (which scans both catalogues) is skipped here: it is the
+    // most expensive thing update() does and nothing needs deciding.
     const lastCard = localStorage.getItem("lastCard");
     // Restored text is a finished search, not one being typed: no menu over it.
-    if (lastCard) { document.getElementById("cardInput").value = lastCard; update(); closeSuggestions(); }
+    if (lastCard) { document.getElementById("cardInput").value = lastCard; update({ restore: true }); closeSuggestions(); }
+    // After first paint, off the critical path.
+    requestAnimationFrame(() => setTimeout(loadCardData, 0));
     // Keyboard flow: Enter (from the card box) opens all 3; Esc closes them.
     document.getElementById("cardInput").addEventListener("keydown", e => {
       // Tab accepts the first suggestion and adds a space to type the next word.
@@ -1355,33 +1342,24 @@
       }
       if (e.key !== "Enter") return;
       e.preventDefault();
-      if (desktopMode && !isPhoneLayout()) { openAll(); return; }
-      // Phone: the keyboard's Search key means "done typing" — drop the
-      // keyboard and the menu so the buttons and the badge are in view.
+      // The keyboard's Search key means "done typing" — drop the keyboard and
+      // the menu so the buttons and the badge are in view.
       closeSuggestions();
       if (isTouch) e.target.blur();
     });
     document.addEventListener("keydown", e => {
-      if (e.key !== "Escape") return;
-      if (document.getElementById("syncModal").innerHTML) { e.preventDefault(); closeSync(); return; }
-      if (Object.keys(openWins).length) { e.preventDefault(); closeAll(); }
+      if (e.key === "Escape" && document.getElementById("syncModal").innerHTML) {
+        e.preventDefault();
+        closeSync();
+      }
     });
     // Recents: repaint the sync badge on any change, and pull the other
     // device's searches on load / whenever this tab is brought back into view.
     Recents.onChange(() => { syncBadge(); renderSuggestionsIfOpen(); });
     Recents.startAutoSync();
     syncBadge();
-
-    // Merge the English + Japanese datasets now, while the app is sitting idle,
-    // so the first keystroke doesn't pay for it mid-type.
-    (window.requestIdleCallback || (fn => setTimeout(fn, 200)))(() => getAllCards());
     window.addEventListener("pagehide", flushLastCard);
   });
-  function onToggleAuctions() {
-    excludeAuctions = document.getElementById("excludeAuctions").checked;
-    localStorage.setItem("excludeAuctions", excludeAuctions);
-    update();
-  }
 
   // ── Language filter ───────────────────────────────────────
   // "" (off) by default: no language terms go to eBay, for either game, and
@@ -1427,80 +1405,9 @@
   }
   armLangTimer();
 
-  // ── Desktop "Go" mode ─────────────────────────────────────
-  // eBay blocks iframe embedding (X-Frame-Options / CSP frame-ancestors),
-  // so we tile the 3 searches as popup windows in a 2x2 grid and keep
-  // references to them so they can all be closed from the main page.
+  // Touch screens: the keyboard's Search key also drops the keyboard (see the
+  // Enter handler above).
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
-  // Mirrors the CSS breakpoint that docks the buttons and hides desktop tiles.
-  function isPhoneLayout() { return window.matchMedia("(max-width: 599px)").matches; }
-
-
-  function isDesktopBrowser() {
-    return !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-      && window.innerWidth >= 1024;
-  }
-  let desktopMode = localStorage.getItem("desktopMode") === null
-    ? isDesktopBrowser()
-    : localStorage.getItem("desktopMode") === "true";
-  let openWins = {};
-
-  function applyDesktopMode() {
-    document.getElementById("desktopMode").checked = desktopMode;
-    document.getElementById("btnRow").style.display = desktopMode ? "none" : "";
-    document.getElementById("goRow").style.display  = desktopMode ? "" : "none";
-    document.body.classList.toggle("desktop-mode", desktopMode);
-  }
-  function onToggleDesktop() {
-    desktopMode = document.getElementById("desktopMode").checked;
-    localStorage.setItem("desktopMode", desktopMode);
-    applyDesktopMode();
-  }
-
-  function openAll() {
-    const value = document.getElementById("cardInput").value.trim();
-    if (!value) { document.getElementById("cardInput").focus(); return; }
-    recordSearch();
-    closeAll(); // close any existing panels before opening a fresh set
-    const urls = buildUrls(value);
-    // Top-to-bottom: World Sold, AU Sold, Available.
-    const order = [
-      { name: "ppGlobal", url: urls.worldwideSold },  // top
-      { name: "ppAU",     url: urls.auSold },         // middle
-      { name: "ppAvail",  url: urls.worldwideAvail }, // bottom
-    ];
-    // Reserve a left strip for this app; the 3 eBay searches each take the
-    // full remaining width and full screen height, cascaded by a small offset
-    // so every panel's title bar stays clickable. Geometry is relative to the
-    // primary monitor, so the panels never spill onto a second screen.
-    const aw = screen.availWidth, ah = screen.availHeight;
-    const appW = Math.min(Math.max(Math.round(aw * 0.22), 500), 720);
-    const step = 36;
-    const w = aw - appW - step * 2;
-    const h = ah - step * 2;
-    const panes = order.map((o, i) => ({ ...o, left: appW + i * step, top: i * step, w, h }));
-    let blocked = false;
-    // Open bottom-to-top so the World Sold panel ends up frontmost.
-    [...panes].reverse().forEach(p => {
-      const win = window.open(p.url, p.name,
-        `popup=1,width=${p.w},height=${p.h},left=${p.left},top=${p.top}`);
-      if (win) {
-        // window.open won't resize/move a window it's reusing (same name), so
-        // force the geometry every time to guarantee full height.
-        try { win.moveTo(p.left, p.top); win.resizeTo(p.w, p.h); } catch (e) {}
-        openWins[p.name] = win;
-      } else {
-        blocked = true;
-      }
-    });
-    if (blocked) alert("Allow pop-ups for this site to open all three searches.");
-    window.focus();
-  }
-
-  function closeAll() {
-    Object.values(openWins).forEach(win => { try { win.close(); } catch (e) {} });
-    openWins = {};
-  }
 
   // ── eBay helpers ──────────────────────────────────────────
   function isGraded(input) {
@@ -1644,11 +1551,9 @@
     const base = isSealedProduct(input)
       ? `_sacat=0`
       : `_sacat=0&Graded=${gradedFlag}&_dcat=183454`;
-    // "No auctions" is hidden for now, so it must not apply from a saved "on".
-    const binParam = "";
     return {
-      worldwideSold:  `https://www.ebay.com.au/sch/i.html?_nkw=${encoded}&${base}&LH_Sold=1&LH_Complete=1&rt=nc&_sop=${SORT.RECENT}${binParam}`,
-      auSold:         `https://www.ebay.com.au/sch/i.html?_nkw=${encoded}&${base}&LH_Sold=1&LH_Complete=1&rt=nc&LH_PrefLoc=1&_sop=${SORT.RECENT}${binParam}`,
+      worldwideSold:  `https://www.ebay.com.au/sch/i.html?_nkw=${encoded}&${base}&LH_Sold=1&LH_Complete=1&rt=nc&_sop=${SORT.RECENT}`,
+      auSold:         `https://www.ebay.com.au/sch/i.html?_nkw=${encoded}&${base}&LH_Sold=1&LH_Complete=1&rt=nc&LH_PrefLoc=1&_sop=${SORT.RECENT}`,
       worldwideAvail: `https://www.ebay.com.au/sch/i.html?_nkw=${encoded}&${base}&LH_BIN=1&_sop=${SORT.BEST_MATCH}`
     };
   }
@@ -1668,7 +1573,7 @@
   // typed, because Collectr matches it literally ("4/102" and "004/102" are
   // different results there). For One Piece it gets name + ID, which lists
   // every printing of that ID with its price.
-  function collectrQuery(input) {
+  function plainQuery(input) {
     if (game === "op") {
       const p = OnePiece.parseQuery(input);
       if (p.code) return p.name.concat(p.code).join(" ");
@@ -1678,7 +1583,24 @@
     return q || input;
   }
   function collectrUrl(input) {
-    return "https://app.getcollectr.com/?query=" + encodeURIComponent(collectrQuery(input));
+    return "https://app.getcollectr.com/?query=" + encodeURIComponent(plainQuery(input));
+  }
+
+  // ── SNKRDUNK lookup ───────────────────────────────────────
+  // snkrdunk.com/en/search/result?keyword=… is the site's own search page
+  // (the search box submits to exactly this), and category=6 is its "Trading
+  // Cards" filter, so sneakers named like a card don't show up. The path is
+  // what makes the phone app open: SNKRDUNK's Android assetlinks.json claims
+  // every URL on the domain, and the iOS apple-app-site-association file lists
+  // "/en/search/result" for the English app — so with the app installed the tap
+  // opens it, and otherwise the website loads. (The Japanese iOS app only
+  // claims "/search", which has no English results page, so it is not used.)
+  //
+  // It is a Japanese marketplace and, like Collectr, it wants just the card —
+  // name + number, no grade or condition words — so it shares plainQuery().
+  function snkrdunkUrl(input) {
+    return "https://snkrdunk.com/en/search/result?keyword=" + encodeURIComponent(plainQuery(input))
+      + "&category=6&categoryLabel=Trading+Cards";
   }
 
   // localStorage writes are synchronous and block the main thread. Saving the
@@ -1696,22 +1618,23 @@
     if (ci) localStorage.setItem("lastCard", ci.value);
   }
 
-  function update() {
+  // opts.restore: the box was just refilled from storage after a reload, not
+  // typed into. Nothing to decide about the game, so the detector is skipped.
+  function update(opts) {
     const value = document.getElementById("cardInput").value.trim();
     const statusEl = document.getElementById("status");
     saveLastCard(document.getElementById("cardInput").value);
     document.getElementById("btnRow").classList.toggle("idle", !value);
-    if (!value) { statusEl.innerHTML = ""; closeAll(); return; }
+    if (!value) { statusEl.innerHTML = ""; return; }
     // First, because everything below is game-specific: the URL builder, the
     // print badge and the dropdown all ask `game` what they are.
-    autoSwitchGame(value);
+    if (!(opts && opts.restore)) autoSwitchGame(value);
     const urls = buildUrls(value);
     document.getElementById("worldwideSoldLink").href  = urls.worldwideSold;
     document.getElementById("auSoldLink").href         = urls.auSold;
     document.getElementById("worldwideAvailLink").href = urls.worldwideAvail;
-    const collectr = collectrUrl(value);
-    document.getElementById("collectrLink").href        = collectr;
-    document.getElementById("collectrLinkDesktop").href = collectr;
+    document.getElementById("collectrLink").href       = collectrUrl(value);
+    document.getElementById("snkrdunkLink").href       = snkrdunkUrl(value);
     if (isSealedProduct(value)) {
       statusEl.innerHTML = '<span class="status-badge sealed">📦 Sealed</span>';
     } else if (isGraded(value)) {
@@ -1872,7 +1795,7 @@
 
   // ── Recent searches ───────────────────────────────────────
   // A search only counts when one is actually run — an eBay button on mobile,
-  // or Compare prices in desktop mode. Typing alone doesn't count, so the list
+  // or the Collectr / SNKRDUNK buttons. Typing alone doesn't count, so the list
   // stays a record of cards you decided to look up rather than every keystroke.
   function recordSearch() {
     const v = document.getElementById("cardInput").value.trim();
@@ -2439,7 +2362,6 @@
     document.getElementById("status").innerHTML = "";
     document.getElementById("btnRow").classList.add("idle");
     flushLastCard();          // cancels the pending debounced write, then stores ""
-    closeAll(); // clearing the box closes any open panels
   }
 
   document.addEventListener("click", e => {
@@ -2762,7 +2684,7 @@
     saveAndClearComp();   // files the set if there is one, then empties the editor
     const pi = document.getElementById("priceInput");
     if (pi) pi.value = "";
-    clearInput();         // box, status badges, suggestions, open eBay windows
+    clearInput();         // box, status badges, suggestions
     // clearInput() focuses the box, which on a counter phone raises the
     // keyboard at nobody. The reset is for the NEXT person, who isn't here yet.
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -3215,8 +3137,38 @@
     renderSavedTabs();
   }
 
-  // renderComp() paints the saved tabs itself, on both its paths.
-  window.onload = renderComp;
+  // renderComp() paints the saved tabs itself, on both its paths. Run as soon
+  // as the script ends (the markup above is already parsed) rather than on
+  // window.onload, which waits for every image and font before painting a list.
+  renderComp();
+
+  // ── Offline cache ─────────────────────────────────────────
+  // sw.js keeps the whole app (page, scripts, card catalogues, logo, font) in
+  // the browser's cache, so a reload on a phone is served from storage instead
+  // of the network. When it notices a newer copy of a file on the server it
+  // says so, and the page reloads once — but never mid-keystroke or with a
+  // card half-typed, because that would eat the text. All saved state lives in
+  // localStorage, so a reload costs nothing else.
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+    let updatePending = false;
+    const applyUpdate = () => {
+      const a = document.activeElement;
+      const typing = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT");
+      if (!updatePending || typing || document.getElementById("syncModal").innerHTML) return;
+      if (document.getElementById("cardInput").value.trim() ||
+          document.getElementById("priceInput").value.trim()) return;
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener("message", e => {
+      if (e.data && e.data.type === "updated") { updatePending = true; applyUpdate(); }
+    });
+    // A pending update that had to wait lands the next time the app is
+    // brought back to the front with nothing half-typed.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) applyUpdate(); });
+  }
 </script>
 </body>
 </html>

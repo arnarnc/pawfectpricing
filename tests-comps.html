@@ -259,6 +259,26 @@
       ok(!/>Cheapest</.test(src), "no 'Cheapest' label is left behind");
       ok(/document\.getElementById\("worldwideAvailLink"\)/.test(src), "and the renamed link is the one the app updates");
 
+      group("SNKRDUNK button");
+      const snkr = (/function snkrdunkUrl\(input\)\s*\{[\s\S]*?\n  \}/.exec(src) || [""])[0];
+      ok(/"https:\/\/snkrdunk\.com\/en\/search\/result\?keyword="/.test(snkr),
+         "it searches /en/search/result — the path the iOS app claims, so the app opens when installed");
+      ok(/encodeURIComponent\(plainQuery\(input\)\)/.test(snkr),
+         "the card text is URL-encoded and trimmed of grade/condition words, like Collectr's");
+      ok(/category=6/.test(snkr), "it is limited to SNKRDUNK's Trading Cards category");
+      ok(/id="snkrdunkLink"/.test(src) && /getElementById\("snkrdunkLink"\)\.href\s*=\s*snkrdunkUrl\(value\)/.test(src),
+         "the button exists and update() points it at the typed card");
+      ok(/id="snkrdunkLink"[^>]*onclick="recordSearch\(\)"/.test(src), "tapping it records the search like the others");
+
+      group("Page speed — nothing heavy blocks the first paint");
+      ok(!/<script src="cards[a-z_]*\.js/.test(src), "the ~2 MB card catalogues are not blocking <script> tags");
+      ok(/const CARD_DATA_FILES = \["cards\.js", "cards_jp\.js", "cards_op\.js", "cards_op_jp\.js"\]/.test(src),
+         "they are loaded after first paint instead, all four");
+      ok(!/window\.onload\s*=\s*renderComp/.test(src), "the comp list paints without waiting for window.onload");
+      ok(!/<link href="https:\/\/fonts\.googleapis\.com[^>]*rel="stylesheet">/.test(src),
+         "the font stylesheet is not render-blocking");
+      ok(!/desktopMode|openAll\(|closeAll\(/.test(src), "desktop tiling mode is gone");
+
       group("Saved sets — kept deep, listed shallow");
       const maxKept = /const MAX_SAVED_COMPS = (\d+)/.exec(src) || [];
       const shown   = /const SAVED_TABS_SHOWN = (\d+)/.exec(src) || [];
